@@ -10,7 +10,7 @@ class UpdateQuantityValidationTests(TestCase):
         from books.models import Book, Category
         from cart.models import CartItem
         cat = Category.objects.create(name='Fiction')
-        self.book = Book.objects.create(title='T', author='A', price=10, category=cat)
+        self.book = Book.objects.create(title='T', author='A', price=10, category=cat, stock=10)
         session = self.client.session
         session.save()
         self.item = CartItem.objects.create(book=self.book, quantity=2, session_key=session.session_key)
@@ -34,7 +34,7 @@ class CartActionsRequirePostTests(TestCase):
         from books.models import Book, Category
         from cart.models import CartItem
         cat = Category.objects.create(name='Fiction')
-        self.book = Book.objects.create(title='T', author='A', price=10, category=cat)
+        self.book = Book.objects.create(title='T', author='A', price=10, category=cat, stock=10)
         session = self.client.session
         session.save()
         self.session_key = session.session_key
@@ -64,3 +64,43 @@ class CartActionsRequirePostTests(TestCase):
         response = self.client.post(f'/cart/remove/{self.item.id}/')
         self.assertEqual(response.status_code, 302)
         self.assertFalse(CartItem.objects.filter(pk=self.item.pk).exists())
+
+
+class CartStockEnforcementTests(TestCase):
+    """Regression tests: the cart never holds more than the available stock."""
+
+    def setUp(self):
+        from books.models import Book, Category
+        cat = Category.objects.create(name='Fiction')
+        self.book = Book.objects.create(title='T', author='A', price=10, category=cat, stock=2)
+        session = self.client.session
+        session.save()
+        self.session_key = session.session_key
+
+    def test_add_stops_at_stock(self):
+        from cart.models import CartItem
+        for _ in range(3):
+            self.client.post(f'/cart/add/{self.book.id}/')
+        item = CartItem.objects.get(session_key=self.session_key)
+        self.assertEqual(item.quantity, 2)
+
+    def test_add_out_of_stock_creates_nothing(self):
+        from cart.models import CartItem
+        self.book.stock = 0
+        self.book.save()
+        self.client.post(f'/cart/add/{self.book.id}/')
+        self.assertFalse(CartItem.objects.filter(session_key=self.session_key).exists())
+
+    def test_update_caps_at_stock(self):
+        from cart.models import CartItem
+        item = CartItem.objects.create(book=self.book, quantity=1, session_key=self.session_key)
+        self.client.post(f'/cart/update/{item.id}/', {'quantity': '10'})
+        item.refresh_from_db()
+        self.assertEqual(item.quantity, 2)
+
+    def test_update_within_stock_applies(self):
+        from cart.models import CartItem
+        item = CartItem.objects.create(book=self.book, quantity=1, session_key=self.session_key)
+        self.client.post(f'/cart/update/{item.id}/', {'quantity': '2'})
+        item.refresh_from_db()
+        self.assertEqual(item.quantity, 2)
