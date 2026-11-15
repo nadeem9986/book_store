@@ -23,17 +23,27 @@ def add_to_cart(request, book_id):
     book = get_object_or_404(Book, pk=book_id)
     session_key = get_session_key(request)
     
+    if book.stock < 1:
+        messages.error(request, f'Sorry, "{book.title}" is out of stock.')
+        return redirect('view_cart')
+
     # Check if book already in cart
     cart_item, created = CartItem.objects.get_or_create(
         book=book,
         session_key=session_key,
         defaults={'quantity': 1}
     )
-    
+
     if not created:
+        if cart_item.quantity >= book.stock:
+            messages.warning(
+                request,
+                f'Only {book.stock} copies of "{book.title}" available.'
+            )
+            return redirect('view_cart')
         cart_item.quantity += 1
         cart_item.save()
-    
+
     messages.success(request, f'{book.title} added to cart!')
     return redirect('view_cart')
 
@@ -58,8 +68,25 @@ def update_quantity(request, item_id):
             return redirect('view_cart')
         
         if quantity > 0:
-            cart_item.quantity = quantity
-            cart_item.save()
+            stock = cart_item.book.stock
+            if stock < 1:
+                cart_item.delete()
+                messages.error(
+                    request,
+                    f'"{cart_item.book.title}" is out of stock and was '
+                    'removed from your cart.'
+                )
+            elif quantity > stock:
+                cart_item.quantity = stock
+                cart_item.save()
+                messages.warning(
+                    request,
+                    f'Only {stock} copies of "{cart_item.book.title}" '
+                    f'available. Quantity set to {stock}.'
+                )
+            else:
+                cart_item.quantity = quantity
+                cart_item.save()
         else:
             cart_item.delete()
     
