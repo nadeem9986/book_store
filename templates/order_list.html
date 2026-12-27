@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block title %}My Orders - Online Bookstore{% endblock %}
+
+{% block content %}
+<h2 style="color: #667eea; margin-bottom: 30px;">📚 My Orders</h2>
+
+{% if orders %}
+<div class="order-list">
+    {% for order in orders %}
+    <div class="order-card" style="padding: 16px; background: #f8f9fa; border-radius: 8px; margin-bottom: 16px;">
+        <p style="margin: 0 0 6px 0;">
+            <strong>Order #{{ order.id }}</strong>
+            <span style="float: right;">₹{{ order.total_amount }}</span>
+        </p>
+        <p style="margin: 0 0 6px 0; color: #666;">
+            {{ order.created_at|date:"F d, Y h:i A" }} · {{ order.get_status_display }}
+        </p>
+        <p style="margin: 0 0 10px 0;">
+            {% for item in order.items.all %}{{ item.book.title }} x {{ item.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        </p>
+        <a href="{% url 'order_confirmation' order.id %}" class="btn btn-secondary">View order</a>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <h2>No orders yet</h2>
+    <p>Orders you place from this browser show up here.</p>
+    <a href="{% url 'home' %}" class="btn">Browse Books</a>
+</div>
+{% endif %}
+{% endblock %}
