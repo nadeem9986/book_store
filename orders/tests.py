@@ -235,3 +235,57 @@ class OrderHistoryKeepsItsLinesTests(TestCase):
             book.delete()
         self.assertEqual(order.items.count(), 1)
         self.assertEqual(order.items.aggregate(total=Sum('price'))['total'], order.total_amount)
+
+
+class OrderListTests(TestCase):
+    """A customer can find an order again after the confirmation tab is gone."""
+
+    def setUp(self):
+        from books.models import Book, Category
+        cat = Category.objects.create(name='Lists')
+        self.book = Book.objects.create(title='Dune', author='A', price=10, category=cat, stock=5)
+        self.other = Book.objects.create(title='Emma', author='A', price=20, category=cat, stock=5)
+
+    def _place(self, client):
+        client.post(f'/cart/add/{self.book.pk}/')
+        client.post(f'/cart/add/{self.other.pk}/')
+        return client.post('/orders/place-order/', {
+            'customer_name': 'Test Person',
+            'customer_email': 't@example.com',
+            'customer_phone': '9876543210',
+            'address': '1 Test Lane',
+        })
+
+    def test_the_placing_session_sees_the_order_and_its_total(self):
+        from django.test import Client
+        from orders.models import Order
+        client = Client()
+        self._place(client)
+        order = Order.objects.get()
+        page = client.get(reverse('my_orders'))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, f'Order #{order.id}')
+        self.assertContains(page, 'Dune')
+        self.assertContains(page, 'Emma')
+        self.assertContains(page, str(order.total_amount))
+
+    def test_another_session_sees_no_orders(self):
+        from django.test import Client
+        from orders.models import Order
+        owner = Client()
+        self._place(owner)
+        order = Order.objects.get()
+        stranger = Client()
+        page = stranger.get(reverse('my_orders'))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'No orders yet')
+        self.assertNotContains(page, f'Order #{order.id}')
+
+    def test_the_total_is_the_sum_of_the_lines_written(self):
+        from django.test import Client
+        from orders.models import Order
+        client = Client()
+        self._place(client)
+        order = Order.objects.get()
+        self.assertEqual(order.total_amount, sum(item.get_total_price() for item in order.items.all()))
+        self.assertEqual(order.items.count(), 2)
