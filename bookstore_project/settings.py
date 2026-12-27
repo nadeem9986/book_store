@@ -38,6 +38,15 @@ if not SECRET_KEY:
 # SECURITY WARNING: don't run with debug turned on in production!
 ALLOWED_HOSTS = [host.strip() for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if host.strip()]
 
+# With DEBUG off the app is deployed, so the session that can read a customer's name,
+# address and phone is only carried over TLS, and plain HTTP is sent to HTTPS. Behind
+# a proxy that terminates TLS, it says so with X-Forwarded-Proto.
+if not DEBUG:
+    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SSL_REDIRECT', '1').strip() != '0'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 
 # Application definition
 
