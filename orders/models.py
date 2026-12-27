@@ -27,7 +27,10 @@ class Order(models.Model):
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
-    book = models.ForeignKey(Book, on_delete=models.CASCADE)
+    # A book that appears in an order cannot be deleted: deleting it used to take the
+    # order's lines with it, so a past order stopped adding up to its own total and
+    # the customer's history lost what they bought. Set the stock to 0 to stop selling.
+    book = models.ForeignKey(Book, on_delete=models.PROTECT)
     quantity = models.IntegerField()
     price = models.DecimalField(max_digits=10, decimal_places=2)
     
