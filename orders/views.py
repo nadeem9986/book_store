@@ -112,6 +112,15 @@ def place_order(request):
     return render(request, 'place_order.html', {'form': form, 'cart_items': cart_items, 'total': total})
 
 
+def my_orders(request):
+    # The confirmation page is the only place an order used to exist for the customer:
+    # closing the tab lost it, and there was no way back to what was bought or paid.
+    # The list is the same session's orders, newest first.
+    session_key = get_session_key(request)
+    orders = Order.objects.filter(session_key=session_key).prefetch_related('items__book')
+    return render(request, 'order_list.html', {'orders': orders})
+
+
 def order_confirmation(request, order_id):
     session_key = get_session_key(request)
     order = get_object_or_404(Order, pk=order_id, session_key=session_key)
