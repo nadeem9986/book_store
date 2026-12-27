@@ -165,3 +165,73 @@ class StockDecrementTests(TestCase):
         book2.refresh_from_db()
         self.assertEqual(self.book.stock, 3)
         self.assertEqual(book2.stock, 3)
+
+
+class CheckoutPhoneTests(TestCase):
+    """The phone number has to be one a delivery can be arranged on."""
+
+    def setUp(self):
+        from django.test import Client
+        from books.models import Book, Category
+        from cart.models import CartItem
+        from orders.models import Order
+        Order.objects.all().delete()
+        cat = Category.objects.create(name='Phones')
+        self.book = Book.objects.create(title='Reachable', author='A', price=10, category=cat, stock=5)
+        self.client = Client()
+        self.client.post(f'/cart/add/{self.book.pk}/')
+
+    def _place(self, phone):
+        from orders.models import Order
+        return self.client.post('/orders/place-order/', {
+            'customer_name': 'Test Person',
+            'customer_email': 't@example.com',
+            'customer_phone': phone,
+            'address': '1 Test Lane',
+        }), Order.objects.count()
+
+    def test_a_phone_that_is_not_a_number_is_refused(self):
+        for phone in ['call me', 'n/a', '12', '']:
+            response, orders = self._place(phone)
+            self.assertEqual(response.status_code, 200, phone)
+            self.assertEqual(orders, 0, phone)
+
+    def test_a_real_phone_number_goes_through(self):
+        for phone in ['9876543210', '+91 98765 43210', '98765-43210']:
+            response, orders = self._place(phone)
+            self.assertEqual(response.status_code, 302, phone)
+            self.assertEqual(orders, 1, phone)
+            from orders.models import Order
+            Order.objects.all().delete()
+            from cart.models import CartItem
+            CartItem.objects.all().delete()
+            self.client.post(f'/cart/add/{self.book.pk}/')
+
+
+class OrderHistoryKeepsItsLinesTests(TestCase):
+    """A book that has been ordered cannot be deleted out from under the order."""
+
+    def test_deleting_the_book_is_refused_and_the_order_still_adds_up(self):
+        from django.db.models import ProtectedError, Sum
+        from django.test import Client
+        from books.models import Book, Category
+        from cart.models import CartItem
+        from orders.models import Order
+
+        Order.objects.all().delete()
+        CartItem.objects.all().delete()
+        cat = Category.objects.create(name='Kept')
+        book = Book.objects.create(title='Sold Once', author='A', price=150, category=cat, stock=2)
+        client = Client()
+        client.post(f'/cart/add/{book.pk}/')
+        client.post('/orders/place-order/', {
+            'customer_name': 'Test Person',
+            'customer_email': 't@example.com',
+            'customer_phone': '9876543210',
+            'address': '1 Test Lane',
+        })
+        order = Order.objects.get()
+        with self.assertRaises(ProtectedError):
+            book.delete()
+        self.assertEqual(order.items.count(), 1)
+        self.assertEqual(order.items.aggregate(total=Sum('price'))['total'], order.total_amount)
