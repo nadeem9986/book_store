@@ -18,8 +18,7 @@
 <div class="books-grid">
     {% for book in books %}
     <div class="book-card">
-        {# The admin has a cover field. It was never drawn, so a cover the shop set
-           simply did not appear on the page. #}
+        {# The cover the admin sets; nothing at all when there is none. #}
         {% if book.image_url %}
         <img class="book-cover" src="{{ book.image_url }}" alt="Cover of {{ book.title }}" loading="lazy" style="width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; margin-bottom: 12px;">
         {% endif %}
