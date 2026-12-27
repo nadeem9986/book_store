@@ -15,4 +15,6 @@ class OrderAdmin(admin.ModelAdmin):
     search_fields = ['customer_name', 'customer_email', 'customer_phone']
     list_editable = ['status']
     inlines = [OrderItemInline]
-    readonly_fields = ['created_at']
+    # The amount is the sum of the lines, and the lines are read-only above: leaving
+    # the amount editable let it be typed to something the order does not add up to.
+    readonly_fields = ['created_at', 'total_amount']
