@@ -5,6 +5,9 @@
 {% block content %}
 <div class="book-detail">
     <div class="book-card" style="max-width: 600px; margin: 0 auto;">
+        {% if book.image_url %}
+        <img class="book-cover" src="{{ book.image_url }}" alt="Cover of {{ book.title }}" style="width: 100%; max-height: 360px; object-fit: cover; border-radius: 8px; margin-bottom: 16px;">
+        {% endif %}
         <h2>{{ book.title }}</h2>
         <p class="author">by {{ book.author }}</p>
         <span class="category">{{ book.category.name }}</span>
