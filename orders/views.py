@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.db import DatabaseError, transaction
@@ -7,6 +9,10 @@ from .models import Order, OrderItem
 from .forms import OrderForm
 from cart.models import CartItem
 from cart.views import get_session_key
+
+
+class EmptyCartError(Exception):
+    """Raised when the cart is emptied in another tab while checkout is open."""
 
 
 class InsufficientStockError(Exception):
@@ -45,28 +51,44 @@ def place_order(request):
         if form.is_valid():
             try:
                 with transaction.atomic():
+                    # The amount is added up from the lines this order actually gets, inside
+                    # the transaction that writes them. The total shown above was read before
+                    # the form was submitted, and a second tab (or an admin) can change the
+                    # cart or a price in between - the order used to keep the older number.
                     order = form.save(commit=False)
-                    order.total_amount = total
                     order.session_key = session_key
+                    order.total_amount = Decimal('0')
                     order.save()
 
-                    # Create order items, decrementing stock atomically
-                    for cart_item in cart_items:
+                    amount = Decimal('0')
+                    lines = 0
+                    for cart_item in CartItem.objects.filter(session_key=session_key):
                         updated = Book.objects.filter(
                             pk=cart_item.book.pk,
                             stock__gte=cart_item.quantity,
                         ).update(stock=F('stock') - cart_item.quantity)
                         if not updated:
                             raise InsufficientStockError(cart_item.book)
+                        price = cart_item.book.price
                         OrderItem.objects.create(
                             order=order,
                             book=cart_item.book,
                             quantity=cart_item.quantity,
-                            price=cart_item.book.price
+                            price=price
                         )
+                        amount += price * cart_item.quantity
+                        lines += 1
+
+                    if not lines:
+                        raise EmptyCartError()
+                    order.total_amount = amount
+                    order.save(update_fields=['total_amount'])
 
                     # Clear cart
-                    cart_items.delete()
+                    CartItem.objects.filter(session_key=session_key).delete()
+            except EmptyCartError:
+                messages.warning(request, 'Your cart is empty!')
+                return redirect('view_cart')
             except InsufficientStockError as exc:
                 messages.error(
                     request,
