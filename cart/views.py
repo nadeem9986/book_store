@@ -5,6 +5,12 @@ from .models import CartItem
 from books.models import Book
 
 
+# A shelf with one copy left is not "1 copies". The message names the number the
+# customer can actually buy, so the count reads like a sentence.
+def copies(count):
+    return f'{count} copy' if count == 1 else f'{count} copies'
+
+
 def get_session_key(request):
     if not request.session.session_key:
         request.session.create()
@@ -42,7 +48,7 @@ def add_to_cart(request, book_id):
         if cart_item.quantity >= book.stock:
             messages.warning(
                 request,
-                f'Only {book.stock} copies of "{book.title}" available.'
+                f'Only {copies(book.stock)} of "{book.title}" available.'
             )
             return redirect('view_cart')
         cart_item.quantity += 1
@@ -85,7 +91,7 @@ def update_quantity(request, item_id):
                 cart_item.save()
                 messages.warning(
                     request,
-                    f'Only {stock} copies of "{cart_item.book.title}" '
+                    f'Only {copies(stock)} of "{cart_item.book.title}" '
                     f'available. Quantity set to {stock}.'
                 )
             else:
