@@ -48,7 +48,12 @@
 
 <div style="text-align: center; margin-top: 30px;">
     <a href="{% url 'home' %}" class="btn btn-secondary">← Continue Shopping</a>
+    {# Checkout refuses a cart that is short on stock and sends the customer back here, so the button is not offered while a line is short. #}
+    {% if short %}
+    <span class="btn btn-secondary" aria-disabled="true">Set the quantities above to continue</span>
+    {% else %}
     <a href="{% url 'place_order' %}" class="btn btn-success">Proceed to Checkout →</a>
+    {% endif %}
 </div>
 
 {% else %}
