@@ -24,7 +24,20 @@ def place_order(request):
     if not cart_items:
         messages.warning(request, 'Your cart is empty!')
         return redirect('view_cart')
-    
+
+    # A line asking for more copies than the book has cannot become an order. Say so on
+    # the cart page, where the quantity can be changed, instead of showing a checkout
+    # whose total is for copies that are not there.
+    short = [item for item in cart_items if item.quantity > item.book.stock]
+    if short:
+        messages.warning(
+            request,
+            'Stock changed since you added these. Update your cart before checking out: '
+            + ', '.join('"%s" (%d left)' % (item.book.title, item.book.stock) for item in short)
+            + '.'
+        )
+        return redirect('view_cart')
+
     total = sum(item.get_total_price() for item in cart_items)
     
     if request.method == 'POST':
