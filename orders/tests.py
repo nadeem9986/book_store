@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.urls import reverse
 
 # Create your tests here.
 
@@ -81,7 +82,7 @@ class AtomicOrderPlacementTests(TestCase):
         self.assertEqual(Order.objects.count(), 0)
         self.assertEqual(OrderItem.objects.count(), 0)
         self.assertEqual(CartItem.objects.count(), 2)
-        self.assertRedirects(response, '/cart/cart/')
+        self.assertRedirects(response, reverse('view_cart'))
 
     def test_successful_placement_writes_items_and_clears_cart(self):
         from django.test import Client
@@ -141,7 +142,7 @@ class StockDecrementTests(TestCase):
         client = Client()
         self._seed_cart(client, self.book, 6)  # only 5 in stock
         response = self._place(client)
-        self.assertRedirects(response, '/cart/cart/')
+        self.assertRedirects(response, reverse('view_cart'))
         self.assertEqual(Order.objects.count(), 0)
         self.assertEqual(OrderItem.objects.count(), 0)
         self.assertEqual(CartItem.objects.count(), 1)
