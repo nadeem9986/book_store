@@ -16,3 +16,9 @@ class CartItem(models.Model):
     
     class Meta:
         ordering = ['-added_at']
+        # One line per book per cart. The database has enforced this since migration
+        # 0002, but the model never said so, so `makemigrations` wanted to write a
+        # migration that drops it - and get_or_create relies on it.
+        constraints = [
+            models.UniqueConstraint(fields=('book', 'session_key'), name='uniq_cart_book_session'),
+        ]
