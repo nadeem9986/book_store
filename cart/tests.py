@@ -135,6 +135,31 @@ class CheckoutGuardTests(TestCase):
         self.assertContains(page, 'Set the quantities above to continue')
 
 
+class QuantityFieldTests(TestCase):
+    """A line that is now over stock can still be corrected from its own row."""
+
+    def setUp(self):
+        from django.test import Client
+        from books.models import Book, Category
+        from cart.models import CartItem
+        self.client = Client()
+        cat = Category.objects.create(name='Field')
+        self.book = Book.objects.create(title='Short', author='A', price=10, category=cat, stock=5)
+        self.client.post(f'/cart/add/{self.book.pk}/')
+        self.item = CartItem.objects.get()
+
+    def test_a_short_line_is_not_blocked_by_the_number_input(self):
+        self.item.quantity = 9
+        self.item.save()
+        self.book.stock = 2
+        self.book.save()
+        html = self.client.get('/cart/').content.decode()
+        # A number input whose value is above its max is invalid, so the browser drops the
+        # Update before the view sees it. The view answers this case itself, so no max.
+        self.assertNotIn('max="2"', html)
+        self.assertIn('value="9"', html)
+
+
 class QuantityZeroTests(TestCase):
     """Zero is how the quantity field removes a line, and it says so."""
 
