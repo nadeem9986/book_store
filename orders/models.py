@@ -11,7 +11,9 @@ class Order(models.Model):
     
     customer_name = models.CharField(max_length=100)
     customer_email = models.EmailField()
-    customer_phone = models.CharField(max_length=15)
+    # The form accepts a number with spaces, dashes, dots or brackets up to 20 characters,
+    # so the column has to hold one: "+91 (98765) 43210" was refused for being 17.
+    customer_phone = models.CharField(max_length=20)
     address = models.TextField()
     session_key = models.CharField(max_length=40, blank=True, default='', db_index=True)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
