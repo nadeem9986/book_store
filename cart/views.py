@@ -98,6 +98,10 @@ def update_quantity(request, item_id):
                 cart_item.quantity = quantity
                 cart_item.save()
         else:
+            # Setting the quantity to zero is how the field removes a line. The line
+            # used to disappear with nothing said, which reads like a lost click.
+            title = cart_item.book.title
             cart_item.delete()
-    
+            messages.success(request, f'"{title}" removed from your cart.')
+
     return redirect('view_cart')
