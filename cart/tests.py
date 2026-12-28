@@ -133,3 +133,22 @@ class CheckoutGuardTests(TestCase):
         page = self.client.get('/cart/')
         self.assertNotContains(page, reverse('place_order'))
         self.assertContains(page, 'Set the quantities above to continue')
+
+
+class QuantityZeroTests(TestCase):
+    """Zero is how the quantity field removes a line, and it says so."""
+
+    def setUp(self):
+        from django.test import Client
+        from books.models import Book, Category
+        cat = Category.objects.create(name='Zero')
+        self.book = Book.objects.create(title='Dune', author='A', price=10, category=cat, stock=5)
+        self.client = Client()
+        self.client.post(f'/cart/add/{self.book.pk}/')
+
+    def test_zero_removes_the_line_and_says_so(self):
+        from cart.models import CartItem
+        item = CartItem.objects.get()
+        response = self.client.post(f'/cart/update/{item.pk}/', {'quantity': '0'}, follow=True)
+        self.assertEqual(CartItem.objects.count(), 0)
+        self.assertContains(response, 'removed from your cart')
