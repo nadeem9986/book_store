@@ -29,7 +29,10 @@
             <form method="POST" action="{% url 'update_quantity' item.id %}" class="quantity-form">
                 {% csrf_token %}
                 <label>Qty:</label>
-                <input type="number" name="quantity" value="{{ item.quantity }}" min="0" max="{{ item.book.stock }}">
+                {# No max: a line that is now over stock carries a value above it, and the browser
+                   then refuses to submit the Update at all. The view already clamps the number
+                   and says what it set, which is the message the person needs. #}
+                <input type="number" name="quantity" value="{{ item.quantity }}" min="0">
                 <button type="submit" class="btn btn-secondary">Update</button>
             </form>
             <p><strong>₹{{ item.get_total_price }}</strong></p>
