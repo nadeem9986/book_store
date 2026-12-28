@@ -104,3 +104,32 @@ class CartStockEnforcementTests(TestCase):
         self.client.post(f'/cart/update/{item.id}/', {'quantity': '2'})
         item.refresh_from_db()
         self.assertEqual(item.quantity, 2)
+
+
+class CheckoutGuardTests(TestCase):
+    """The cart does not offer checkout while a line is short on stock."""
+
+    def setUp(self):
+        from django.test import Client
+        from books.models import Book, Category
+        from cart.models import CartItem
+        self.client = Client()
+        cat = Category.objects.create(name='Guards')
+        self.book = Book.objects.create(title='Short', author='A', price=10, category=cat, stock=5)
+        self.client.post(f'/cart/add/{self.book.pk}/')
+        self.item = CartItem.objects.get()
+
+    def test_checkout_is_offered_when_every_line_fits(self):
+        from django.urls import reverse
+        page = self.client.get('/cart/')
+        self.assertContains(page, reverse('place_order'))
+
+    def test_checkout_is_withheld_when_a_line_is_short(self):
+        from django.urls import reverse
+        self.item.quantity = 9
+        self.item.save()
+        self.book.stock = 2
+        self.book.save()
+        page = self.client.get('/cart/')
+        self.assertNotContains(page, reverse('place_order'))
+        self.assertContains(page, 'Set the quantities above to continue')
