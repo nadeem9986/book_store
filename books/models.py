@@ -5,7 +5,9 @@ from django.db import models
 
 
 class Category(models.Model):
-    name = models.CharField(max_length=100)
+    # Two categories with the same name split the catalogue in two: the shop shows both
+    # in the filter row and each holds half the books. The name is unique.
+    name = models.CharField(max_length=100, unique=True)
     
     def __str__(self):
         return self.name
