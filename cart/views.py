@@ -20,7 +20,10 @@ def get_session_key(request):
 def view_cart(request):
     session_key = get_session_key(request)
     cart_items = list(CartItem.objects.filter(session_key=session_key))
-    total = sum(item.get_total_price() for item in cart_items)
+    # The total counts only what can actually be bought. A short line stays in the cart with
+    # its own warning, but a total that includes copies the shop cannot supply is a number
+    # for goods that are not there, and it is the number the customer would read as the bill.
+    total = sum(item.get_total_price() for item in cart_items if item.quantity <= item.book.stock)
     # Stock can drop after a line is added. The cart used to quote a total for copies
     # that no longer exist and let the customer find out only when the order was
     # refused, so the lines that are now short are named here.
