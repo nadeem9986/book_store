@@ -46,7 +46,13 @@
 </div>
 
 <div class="cart-total">
+    {% if short %}
+    {# The short lines are left out of this number on purpose: it is what the customer can buy now. #}
+    <h2>Total of what is in stock: ₹{{ total }}</h2>
+    <p class="cart-total-note" style="margin: 6px 0 0 0; color: #7a4b00;">The lines marked above are not counted in this total.</p>
+    {% else %}
     <h2>Total: ₹{{ total }}</h2>
+    {% endif %}
 </div>
 
 <div style="text-align: center; margin-top: 30px;">
