@@ -177,3 +177,32 @@ class QuantityZeroTests(TestCase):
         response = self.client.post(f'/cart/update/{item.pk}/', {'quantity': '0'}, follow=True)
         self.assertEqual(CartItem.objects.count(), 0)
         self.assertContains(response, 'removed from your cart')
+
+class ShortTotalTests(TestCase):
+    """The cart total is the money for what can actually be bought."""
+
+    def setUp(self):
+        from django.test import Client
+        from books.models import Book, Category
+        cat = Category.objects.create(name='Totals')
+        self.here = Book.objects.create(title='Here', author='A', price=10, category=cat, stock=5)
+        self.gone = Book.objects.create(title='Gone', author='B', price=20, category=cat, stock=5)
+        self.client = Client()
+        self.client.post(f'/cart/add/{self.here.pk}/')
+        self.client.post(f'/cart/add/{self.gone.pk}/')
+        self.short = __import__('cart.models', fromlist=['CartItem']).CartItem.objects.get(book=self.gone)
+
+    def test_a_cart_that_fits_counts_every_line(self):
+        page = self.client.get('/cart/')
+        self.assertContains(page, 'Total: ₹30.00')
+        self.assertNotContains(page, 'Total of what is in stock')
+
+    def test_a_short_line_is_left_out_of_the_total_and_the_page_says_so(self):
+        self.short.quantity = 9
+        self.short.save()
+        self.gone.stock = 2
+        self.gone.save()
+        page = self.client.get('/cart/')
+        self.assertContains(page, 'Total of what is in stock: ₹10.00')
+        self.assertNotContains(page, 'Total: ₹30.00')
+        self.assertContains(page, 'not counted in this total')
