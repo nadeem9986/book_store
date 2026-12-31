@@ -206,3 +206,25 @@ class ShortTotalTests(TestCase):
         self.assertContains(page, 'Total of what is in stock: ₹10.00')
         self.assertNotContains(page, 'Total: ₹30.00')
         self.assertContains(page, 'not counted in this total')
+
+
+class AddRaceTests(TestCase):
+    """Two taps on a slow connection: one inserts the line, the other must count it."""
+
+    def setUp(self):
+        from django.test import Client
+        from books.models import Book, Category
+        self.book = Book.objects.create(title='Race', author='A', price=10, category=Category.objects.create(name='Race'), stock=5)
+        self.client = Client()
+        self.client.post(f'/cart/add/{self.book.pk}/')
+
+    def test_a_second_tap_that_loses_the_insert_race_still_adds_a_copy(self):
+        from unittest import mock
+        from django.db import IntegrityError
+        from cart.models import CartItem
+        # The other tap won: the row is there. This request's insert is refused by the
+        # unique constraint, and that used to reach the customer as a 500 page.
+        with mock.patch.object(CartItem.objects, 'get_or_create', side_effect=IntegrityError('uniq_cart_book_session')):
+            response = self.client.post(f'/cart/add/{self.book.pk}/')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(CartItem.objects.get().quantity, 2)
