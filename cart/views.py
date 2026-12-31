@@ -1,3 +1,4 @@
+from django.db import IntegrityError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views.decorators.http import require_POST
@@ -41,11 +42,19 @@ def add_to_cart(request, book_id):
         return redirect('view_cart')
 
     # Check if book already in cart
-    cart_item, created = CartItem.objects.get_or_create(
-        book=book,
-        session_key=session_key,
-        defaults={'quantity': 1}
-    )
+    # Two taps on a slow connection both find no line and both insert; the unique constraint
+    # on (book, session_key) then refuses the second insert, and the customer got a 500 page
+    # instead of the copy. Losing that race means the line exists now, so it is read back and
+    # counted like any other add.
+    try:
+        cart_item, created = CartItem.objects.get_or_create(
+            book=book,
+            session_key=session_key,
+            defaults={'quantity': 1}
+        )
+    except IntegrityError:
+        cart_item = CartItem.objects.get(book=book, session_key=session_key)
+        created = False
 
     if not created:
         if cart_item.quantity >= book.stock:
