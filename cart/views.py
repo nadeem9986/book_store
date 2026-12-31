@@ -1,4 +1,5 @@
 from django.db import IntegrityError
+from django.db.models import F
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views.decorators.http import require_POST
@@ -63,8 +64,19 @@ def add_to_cart(request, book_id):
                 f'Only {copies(book.stock)} of "{book.title}" available.'
             )
             return redirect('view_cart')
-        cart_item.quantity += 1
-        cart_item.save()
+        # Two taps on a slow connection read the same count and both save count+1, so one
+        # of the copies is lost. The increment happens in the database instead, and only
+        # while the shelf still has one to give.
+        updated = CartItem.objects.filter(
+            pk=cart_item.pk,
+            quantity__lt=book.stock,
+        ).update(quantity=F('quantity') + 1)
+        if not updated:
+            messages.warning(
+                request,
+                f'Only {copies(book.stock)} of "{book.title}" available.'
+            )
+            return redirect('view_cart')
 
     messages.success(request, f'{book.title} added to cart!')
     return redirect('view_cart')
