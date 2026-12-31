@@ -228,3 +228,32 @@ class AddRaceTests(TestCase):
             response = self.client.post(f'/cart/add/{self.book.pk}/')
         self.assertEqual(response.status_code, 302)
         self.assertEqual(CartItem.objects.get().quantity, 2)
+
+
+class AddIncrementRaceTests(TestCase):
+    def setUp(self):
+        from books.models import Book, Category
+        cat = Category.objects.create(name='Fiction')
+        self.book = Book.objects.create(
+            title='Slow Connections', author='A. Writer', price=200, category=cat, stock=10,
+        )
+        self.client.post(f'/cart/add/{self.book.pk}/')
+
+    def test_an_add_that_read_a_stale_count_does_not_lose_the_other_add(self):
+        from unittest import mock
+        from cart.models import CartItem
+        # Two taps on a slow connection. This request read the line while it held 1, and
+        # the other tap has already taken it to 2. Writing 1+1 back would leave the
+        # customer with one copy for two taps; the increment has to land in the database.
+        stale = CartItem.objects.get()
+        CartItem.objects.filter(pk=stale.pk).update(quantity=2)
+        with mock.patch.object(CartItem.objects, 'get_or_create', return_value=(stale, False)):
+            response = self.client.post(f'/cart/add/{self.book.pk}/')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(CartItem.objects.get().quantity, 3)
+
+    def test_the_increment_still_stops_at_the_stock(self):
+        from cart.models import CartItem
+        CartItem.objects.filter(pk=CartItem.objects.get().pk).update(quantity=10)
+        self.client.post(f'/cart/add/{self.book.pk}/')
+        self.assertEqual(CartItem.objects.get().quantity, 10)
